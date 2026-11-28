@@ -1,6 +1,6 @@
 # Changelog
 
-## Next release
+## 7.7.3 (2026-11-28)
 - **Fixed: a quick agent could keep a task "running" forever.** If an agent finished before Pocket Terminal noticed it working, its task never ended (and a race never got to "pick the winner"). Now any output from it after its first moments counts. This is also why 7.7.0 to 7.7.2 never reached npm: a test caught it.
 
 ## 7.7.2 (2026-11-27)
