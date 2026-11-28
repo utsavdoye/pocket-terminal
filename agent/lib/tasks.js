@@ -135,6 +135,10 @@ function createTasks({ core, log, dir, shell, alert }) {
       if (i.state === 'blocked') { if (t.status !== 'blocked') { t.status = 'blocked'; save(); } L.idleSince = 0; continue; }
       if (t.status === 'blocked') { t.status = 'running'; save(); }
       if (i.state === 'working') { L.sawWork = true; L.idleSince = 0; continue; }
+      // A quick agent can finish before it is ever seen "working" (its program is noticed a moment
+      // after it starts, and by then it may already be quiet). Output from it after the first
+      // moments counts as work too, or such a task would wait forever.
+      if (!L.sawWork && i.program && i.lastOut - (t.startedAt || 0) > 1500) L.sawWork = true;
       if (!t.cmd && L.sawWork && i.program) { // an interactive agent: done once it worked and then sat idle
         if (!L.idleSince) L.idleSince = Date.now();
         else if (Date.now() - L.idleSince >= IDLE_DONE) finish(t, 'done', null);
