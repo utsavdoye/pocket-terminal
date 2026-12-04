@@ -63,6 +63,31 @@ try:
     check('6b', 'a wide full-screen app opens clean on the phone (redrawn at its width)', 'REDRAWN-' in rows and 'START-' not in rows)
     wide.kill()
 
+    # 1c. "open": a terminal started on the phone opens on the computer too. Both see and type.
+    pg.goto(APP); wait(lambda: awake(pg), 40); ph.nav(pg,'sessions')  # back on the phone's own shell (it reopened the app above)
+    pg.locator('#sessList .agent:has-text("Shell") [data-sw]').first.click(); time.sleep(1.2)
+    pg.click('#term'); pg.keyboard.type('echo from-phone-$((3*3))\n')
+    wait(lambda: 'from-phone-9' in pg.evaluate(ROWS), 8)
+    lst=subprocess.run(['node','run.js','--open'],cwd=R+'/agent',env=env,capture_output=True,text=True,timeout=10).stdout
+    shells=[l.split('.')[0] for l in lst.splitlines() if l[:1].isdigit() and 'Shell' in l]
+    check('6c', 'open: lists the terminals, the phone\'s shell among them', bool(shells))
+    seen=[]; op=None
+    for n in shells:  # the phone's own terminal is the one that shows what it printed
+        op=subprocess.Popen(['node','run.js','--open',n],cwd=R+'/agent',env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        seen=[]; threading.Thread(target=lambda o=op, s=seen: [s.append(c) for c in iter(lambda: o.stdout.read(1), '')],daemon=True).start()
+        if wait(lambda: 'from-phone-9' in ''.join(seen), 6): break
+        op.kill()
+    check('6d', 'open: the phone\'s terminal shows on the computer, with what it printed', 'from-phone-9' in ''.join(seen))
+    op.stdin.write('echo from-laptop-$((4*4))\n'); op.stdin.flush()
+    check('6e', 'open: typed on the computer, the phone sees it', wait(lambda: 'from-laptop-16' in pg.evaluate(ROWS), 10))
+    pg.click('#term'); pg.keyboard.type('echo again-phone-$((5*5))\n')
+    check('6f', 'open: typed on the phone, the computer window sees it', wait(lambda: 'again-phone-25' in ''.join(seen), 10))
+    op.kill(); time.sleep(1)
+    pg.click('#term'); pg.keyboard.type('echo still-here-$((6*6))\n')
+    check('6g', 'open: closing the computer window leaves it running on the phone', wait(lambda: 'still-here-36' in pg.evaluate(ROWS), 8))
+    bad=subprocess.run(['node','run.js','--open','99'],cwd=R+'/agent',env=env,capture_output=True,text=True,timeout=10).stdout
+    check('6h', 'open: a number that is not in the list says so', 'no number 99' in bad)
+
     # 2. Claude Code hook, you're away (idle 10 min): the question goes to the phone.
     pg.goto(APP); wait(lambda: awake(pg), 40)
     h,inp=hook('PermissionRequest', 600, tool_name='Bash', tool_input={'command':'npm test'})

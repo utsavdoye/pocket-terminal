@@ -3,6 +3,7 @@
 //         in your own terminal window AND on your phone. Walk away and carry on from the phone.
 //   ask   an AI agent's permission question (Claude Code's hook): goes to the phone, waits for Allow/Deny.
 //   event an AI agent started or finished working (its hooks): keeps the computer awake, "finished" alert.
+//   open  "npx pocket-terminal open": a terminal already running (say, started on the phone), in this window too.
 //
 // Only you can use it: a socket inside your private ~/.pocket-terminal folder (a named pipe on
 // Windows), and every connection must show a random token kept in a file only you can read.
@@ -23,6 +24,8 @@ function startLocal({ core, log, dir }) {
   fs.writeFileSync(tokenPath(dir), token, { mode: 0o600 });
   const where = sockPath(dir);
   if (!WIN) { try { fs.unlinkSync(where); } catch {} }
+  // Every terminal and agent, with the full key ("shared" has no ':', so it is its own prefix).
+  const all = () => [...new Set(core.keys().map((k) => (k.includes(':') ? k.slice(0, k.indexOf(':') + 1) : k)).concat('local:'))].flatMap((p) => core.list(p).map((s) => ({ ...s, key: p + s.sid })));
 
   const server = net.createServer((c) => {
     let buf = '', authed = false, onLine = null;
@@ -53,29 +56,36 @@ function startLocal({ core, log, dir }) {
         q.decision.then((v) => { send({ t: 'decision', v }); c.end(); });
         return null;
       }
+      if (m.t === 'mcp') { mcpCall(m).then((r) => { send(r); c.end(); }, () => { send({ error: 'Something went wrong in Pocket Terminal.' }); c.end(); }); return null; }
+      // The terminals you can open here: real screens, not questions or agents running elsewhere.
+      if (m.t === 'terminals') { send({ list: all().filter((s) => !s.ask && !s.ext && s.running).map((s) => ({ id: s.key, program: s.program || null, folder: s.cwd || null, state: s.waiting ? 'blocked' : s.state || (s.busy ? 'working' : 'idle') })) }); c.end(); return null; }
+      let io, size = { cols: m.cols | 0, rows: m.rows | 0 };
+      const client = (msg) => {
+        if (msg.t === 'o') send({ t: 'o', d: msg.d });
+        else if (msg.t === 'exit') { send({ t: 'exit', code: msg.code }); }
+      };
       if (m.t === 'run') {
         const sid = 'L-' + crypto.randomBytes(5).toString('hex');
-        const key = 'local:' + sid;
-        const io = core.runIn(key, { cmd: String(m.cmd || '').slice(0, 4000), cwd: m.cwd, env: m.env }, m.cols | 0, m.rows | 0);
-        let size = { cols: m.cols | 0, rows: m.rows | 0 };
-        const client = (msg) => {
-          if (msg.t === 'o') send({ t: 'o', d: msg.d });
-          else if (msg.t === 'exit') { send({ t: 'exit', code: msg.code }); }
-        };
+        io = core.runIn('local:' + sid, { cmd: String(m.cmd || '').slice(0, 4000), cwd: m.cwd, env: m.env }, size.cols, size.rows);
         io.clients.add(client);
-        cleanup.push(() => io.clients.delete(client)); // closing this window leaves it running for the phone
         log('a command started from this computer (also on your phone)');
         send({ t: 'started', sid });
-        return (x) => {
-          if (x.t === 'i' && typeof x.d === 'string') {
-            // whoever types sets the size: back at the computer, the screen fits this window again
-            const sz = io.size(); if (sz && size.cols && (sz.cols !== size.cols || sz.rows !== size.rows)) io.resize(size.cols, size.rows);
-            io.input(x.d);
-          } else if (x.t === 'r' && x.cols > 0 && x.rows > 0) { size = { cols: x.cols | 0, rows: x.rows | 0 }; io.resize(size.cols, size.rows); }
-        };
-      }
-      if (m.t === 'mcp') { mcpCall(m).then((r) => { send(r); c.end(); }, () => { send({ error: 'Something went wrong in Pocket Terminal.' }); c.end(); }); return null; }
-      c.destroy(); return null;
+      } else if (m.t === 'open') {
+        const key = String(m.id || '');
+        if (!all().some((s) => s.key === key && !s.ask && !s.ext && s.running)) { send({ t: 'error', error: 'No terminal with that number any more.' }); c.end(); return null; }
+        io = core.session(key);
+        // the screen as it is now, drawn for this window's size; then everything new
+        io.fit(size.cols, size.rows, (d) => { if (c.destroyed) return; send({ t: 'o', d }); io.clients.add(client); });
+        log('a terminal was opened on this computer too');
+      } else { c.destroy(); return null; }
+      cleanup.push(() => io.clients.delete(client)); // closing this window leaves it running for the phone
+      return (x) => {
+        if (x.t === 'i' && typeof x.d === 'string') {
+          // whoever types sets the size: back at the computer, the screen fits this window again
+          const sz = io.size(); if (sz && size.cols && (sz.cols !== size.cols || sz.rows !== size.rows)) io.resize(size.cols, size.rows);
+          io.input(x.d);
+        } else if (x.t === 'r' && x.cols > 0 && x.rows > 0) { size = { cols: x.cols | 0, rows: x.rows | 0 }; io.resize(size.cols, size.rows); }
+      };
     }
 
     // An AI agent's tool call, from "npx pocket-terminal mcp" (agent/mcp.js). It can ask you and
@@ -84,7 +94,6 @@ function startLocal({ core, log, dir }) {
     async function mcpCall(m) {
       const who = String(m.client || 'An AI agent').replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 40) || 'An AI agent';
       const text = (v, n) => String(v == null ? '' : v).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ' ').trim().slice(0, n);
-      const all = () => [...new Set(core.keys().map((k) => (k.includes(':') ? k.slice(0, k.indexOf(':') + 1) : k)) /* "shared" has no ':' */.concat('local:'))].flatMap((p) => core.list(p).map((s) => ({ ...s, key: p + s.sid })));
       switch (m.op) {
         case 'ask': {
           const q = text(m.question, 300); if (!q) return { error: 'Write the question.' };

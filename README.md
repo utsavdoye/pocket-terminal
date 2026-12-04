@@ -40,7 +40,7 @@ npx pocket-terminal
 ## Features
 
 **For AI agents**
-- **Start on the computer, carry on from the phone:** `npx pocket-terminal run claude` (or `codex`, `gemini`, any command) runs in your window as usual and live on your phone. Walk away and keep going there.
+- **Start on the computer, carry on from the phone:** `npx pocket-terminal run claude` (or `codex`, `gemini`, any command) runs in your window as usual and live on your phone. Walk away and keep going there. The other way round: `npx pocket-terminal open` shows a terminal you started on the phone (Claude Code too) in your laptop window, live in both places.
 - **Claude Code anywhere, even in VS Code:** `npx pocket-terminal claude on` connects its official hooks. When you're away, its permission questions come to your phone with Allow / Deny; at the computer they stay on screen. It keeps the computer awake while Claude works and tells you when it's done. If Claude Code ever shows "hook failed", `npx pocket-terminal doctor` says why and how to fix it.
 - **Agents dashboard:** every agent and terminal on one screen, on **every computer you paired**: blocked (with the question), working, idle, with its folder and git branch. Answer a waiting one right there, even on another computer.
 - **Race your agents:** one task to 2–4 agents at once (Claude Code, Codex, Gemini CLI, OpenCode, Aider…), each in its own git worktree. Compare files changed, tests and time, then keep the winner: it's merged, the rest is thrown away.
@@ -138,6 +138,7 @@ The phone app handles your key, so the most careful setup hosts your own copy: f
 | `npx pocket-terminal pair` | Pair another phone |
 | `npx pocket-terminal list` | Show the phones that can connect |
 | `npx pocket-terminal remove 2` | Lock a phone out (number, name or `all`) |
+| `npx pocket-terminal open` | Open a terminal from your phone in this window too (pick from a list, or `open 2`) |
 | `npx pocket-terminal mcp` | Tools for AI agents (MCP server over stdin/stdout): `ask_phone`, `notify_phone`, `list_terminals`, `read_terminal`, `start_task`, `start_race`, `task_status` |
 | `npx pocket-terminal activity` | What your phones did here: connected, files, answers (never what you typed) |
 | `npx pocket-terminal logs` | Follow the agent's log |

@@ -20,3 +20,16 @@ let said = false;
 const done = () => { if (said) return; said = true; clearTimeout(t); p.kill(); ok('pair --if-none with no phone: starts pairing (a one-time link)', /^LINK .*#join=/m.test(out), out); };
 p.stdout.on('data', () => { if (/^LINK /m.test(out)) done(); });
 p.on('exit', () => { if (!/^LINK /m.test(out)) done(); });
+
+// "npx pocket-terminal open" against an older agent (it hangs up on "terminals"): says to update, no confusing error.
+if (process.platform !== 'win32') {
+  const net = require('net');
+  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-old-'));
+  fs.writeFileSync(path.join(old, 'ctl.token'), 'tok', { mode: 0o600 });
+  const srv = net.createServer((c) => c.once('data', () => c.destroy())).listen(path.join(old, 'ctl.sock'), () => {
+    const o = spawn(process.execPath, [path.join(__dirname, '..', 'run.js'), '--open'], { env: { ...process.env, POCKET_HOME: old } });
+    let txt = ''; o.stdout.on('data', (d) => { txt += d; });
+    const t2 = setTimeout(() => o.kill(), 8000);
+    o.on('exit', (code) => { clearTimeout(t2); srv.close(); ok('open with an older agent: says to update first', code === 1 && /older/.test(txt) && /npx pocket-terminal@latest/.test(txt), txt); });
+  });
+}

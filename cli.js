@@ -6,6 +6,7 @@
 //   npx pocket-terminal list       phones that can connect
 //   npx pocket-terminal remove N   lock a phone out (number or name, or "all")
 //   npx pocket-terminal run CMD    run a command here AND on your phone (e.g. run claude)
+//   npx pocket-terminal open [N]   open a terminal from your phone here too (the same live screen)
 //   npx pocket-terminal claude on  Claude Code's permission questions reach your phone when you're away
 //   npx pocket-terminal mcp        tools for AI agents (MCP): ask you on the phone, start tasks and races
 //   npx pocket-terminal report     something wrong? opens a GitHub issue with the doctor's report filled in
@@ -129,6 +130,7 @@ switch (cmd) {
   case 'list': need(); node(['--list']); break;
   case 'remove': need(); if (!rest.length) { console.error('Which phone? See:  npx pocket-terminal list'); process.exit(1); } node(['--remove', ...rest]); break;
   case 'run': needFile('run.js', '"run"'); process.exit(run(process.execPath, [path.join(AGENT, 'run.js'), ...rest]));
+  case 'open': need(); process.exit(run(process.execPath, [path.join(__dirname, 'agent', 'run.js'), '--open', ...rest])); // a phone terminal, here too (this copy: an older installed run.js has no --open)
   case 'claude': claude(rest[0]); break;
   case 'mcp': needFile('mcp.js', '"mcp"'); process.exit(run(process.execPath, [path.join(AGENT, 'mcp.js'), ...rest])); // tools for AI agents, over stdin/stdout
   case 'activity': { // what your phones did here (never what was typed)
@@ -167,6 +169,7 @@ switch (cmd) {
   npx pocket-terminal            install or update (pairs a phone if none is paired yet)
   npx pocket-terminal pair       pair another phone
   npx pocket-terminal run CMD    run a command here and on your phone (e.g. run claude)
+  npx pocket-terminal open       open a terminal from your phone here too (pick from a list)
   npx pocket-terminal claude on  Claude Code asks your phone when you're away
   npx pocket-terminal mcp        tools for AI agents (add with: claude mcp add pocket-terminal -- npx -y pocket-terminal mcp)
   npx pocket-terminal report     something wrong? opens a GitHub issue with the doctor's report
