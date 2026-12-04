@@ -3,6 +3,7 @@
 //
 //   node pair.js                 show a ONE-TIME QR code, then approve the phone here
 //   node pair.js --list          phones that can connect
+//   node pair.js --if-none       pair only if no phone is paired yet (the installer, on every update)
 //   node pair.js --remove NAME   lock one phone out (or --remove all)
 //   node pair.js --app-url URL   use your own copy of the phone app
 //   node pair.js --board URL     add a second message board (e.g. your own ntfy server)
@@ -63,6 +64,12 @@ if (flag('--remove')) {
   cfg.devices = who === 'all' ? [] : cfg.devices.filter((d, i) => i + 1 !== n && norm(d.name) !== who && d.id !== who);
   save();
   console.log(before === cfg.devices.length ? `No phone called "${who}". See: ${LIST}` : `Removed. ${cfg.devices.length} phone(s) can still connect. It takes effect within a few seconds.`);
+  process.exit(0);
+}
+
+// An update runs the installer again: pairing the same phone again only adds a second copy of it.
+if (flag('--if-none') && cfg.devices.length) {
+  console.log(`Paired with ${cfg.devices.map((d) => d.name).join(', ')}. Nothing to scan.\nPair another phone:  ${CMD}`);
   process.exit(0);
 }
 

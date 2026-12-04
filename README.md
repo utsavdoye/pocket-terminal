@@ -41,7 +41,7 @@ npx pocket-terminal
 
 **For AI agents**
 - **Start on the computer, carry on from the phone:** `npx pocket-terminal run claude` (or `codex`, `gemini`, any command) runs in your window as usual and live on your phone. Walk away and keep going there.
-- **Claude Code anywhere, even in VS Code:** `npx pocket-terminal claude on` connects its official hooks. When you're away, its permission questions come to your phone with Allow / Deny; at the computer they stay on screen. It keeps the computer awake while Claude works and tells you when it's done.
+- **Claude Code anywhere, even in VS Code:** `npx pocket-terminal claude on` connects its official hooks. When you're away, its permission questions come to your phone with Allow / Deny; at the computer they stay on screen. It keeps the computer awake while Claude works and tells you when it's done. If Claude Code ever shows "hook failed", `npx pocket-terminal doctor` says why and how to fix it.
 - **Agents dashboard:** every agent and terminal on one screen, on **every computer you paired**: blocked (with the question), working, idle, with its folder and git branch. Answer a waiting one right there, even on another computer.
 - **Race your agents:** one task to 2–4 agents at once (Claude Code, Codex, Gemini CLI, OpenCode, Aider…), each in its own git worktree. Compare files changed, tests and time, then keep the winner: it's merged, the rest is thrown away.
 - **Hand-offs and a task queue:** "Codex writes it, Claude Code reviews it, then the tests run", or "when this finishes, run the next one". One notification at the end.
@@ -101,7 +101,7 @@ irm https://pocket-terminal.utsavdoye.com/install.ps1 | iex            # Windows
 ```
 
 On a Mac it asks for your password once, so it can manage sleep (it may only run four exact `pmset` commands).
-Linux laptops ask once for wake-up alarms. Run the same line again any time to update; your pairing stays.
+Linux laptops ask once for wake-up alarms. Run the same line again any time to update; your pairing stays, and it only asks you to scan when no phone is paired yet.
 It finishes by showing a one-time QR code.
 
 **2. On your phone**
@@ -134,7 +134,7 @@ The phone app handles your key, so the most careful setup hosts your own copy: f
 
 | Command | What it does |
 |---|---|
-| `npx pocket-terminal` | Install or update, then pair a phone |
+| `npx pocket-terminal` | Install or update; pairs a phone if none is paired yet |
 | `npx pocket-terminal pair` | Pair another phone |
 | `npx pocket-terminal list` | Show the phones that can connect |
 | `npx pocket-terminal remove 2` | Lock a phone out (number, name or `all`) |

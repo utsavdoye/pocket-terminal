@@ -4,7 +4,7 @@
 #   1. installs the agent's packages (the terminal part is compiled, so it needs make + a C++ compiler)
 #   2. laptops: lets the power brain set wake-up alarms (asks for your password once)
 #   3. starts the agent now and at every login (systemd user service)
-#   4. shows a QR code: scan it with your phone to pair
+#   4. shows a QR code: scan it with your phone to pair (only if no phone is paired yet)
 set -e
 cd "$(dirname "$0")"
 DIR="$(pwd)"
@@ -94,5 +94,5 @@ if grep -q "agent running" "$LOG" 2>/dev/null; then echo "Agent running ✅"; el
 echo
 if [ -n "${POCKET_SKIP_PAIR:-}" ]; then exit 0; fi
 # Pairing needs a keyboard. Without a terminal (CI, some cloud shells), say what to run instead of failing.
-if { : </dev/tty; } 2>/dev/null; then "$NODE" pair.js </dev/tty
+if { : </dev/tty; } 2>/dev/null; then "$NODE" pair.js --if-none </dev/tty
 else echo "Installed. To pair a phone, open a terminal on this computer and run:  npx pocket-terminal pair"; fi

@@ -26,7 +26,7 @@ function startSummary(ctx) {
     const list = all.filter((s) => s.waiting || s.program || s.ext || s.task || s.done)
       .sort((a, b) => rank[st(a)] - rank[st(b)] || (b.lastOut || 0) - (a.lastOut || 0)).slice(0, 12)
       .map((s) => ({ sid: s.sid, p: s.ext ? s.agent : s.program || (s.done && s.done.program) || null, st: st(s), q: s.waiting ? String(s.question || '').slice(0, 120) : undefined,
-        menu: s.waiting && s.menu ? 1 : undefined, ask: s.ask ? 1 : undefined, cwd: s.cwd ? String(s.cwd).slice(-40) : undefined, at: s.waiting ? s.askedAt : s.lastOut || s.created, t: s.task ? String(s.task.title).slice(0, 40) : undefined }));
+        menu: s.waiting && s.menu ? 1 : undefined, ask: s.ask ? 1 : undefined, words: s.words ? 1 : undefined, cwd: s.cwd ? String(s.cwd).slice(-40) : undefined, at: s.waiting ? s.askedAt : s.lastOut || s.created, t: s.task ? String(s.task.title).slice(0, 40) : undefined }));
     let b = { list, n: all.length };
     while (JSON.stringify(b).length > MAX_JSON && b.list.length) b = { ...b, list: b.list.slice(0, -1) };
     return b;

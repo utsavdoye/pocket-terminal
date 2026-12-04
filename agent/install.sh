@@ -4,7 +4,7 @@
 #   1. installs the agent's packages
 #   2. lets the power brain manage sleep (asks for your password once)
 #   3. starts the agent now and at every login (macOS: launchd, Linux: systemd user service)
-#   4. shows a QR code: scan it with your phone to pair
+#   4. shows a QR code: scan it with your phone to pair (only if no phone is paired yet)
 #
 # One line, no git needed:  curl -fsSL https://pocket-terminal.utsavdoye.com/install.sh | bash
 set -e
@@ -97,4 +97,4 @@ sleep 3
 if grep -q "agent running" "$LOG" 2>/dev/null; then echo "Agent running ✅"; else echo "Agent started. If something's off, see: $LOG"; fi
 
 echo
-"$NODE" pair.js
+"$NODE" pair.js --if-none

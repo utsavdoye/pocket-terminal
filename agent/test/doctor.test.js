@@ -38,6 +38,40 @@ ok('doctor: no keys, phone names or folders in the report', !r.stdout.includes(S
   ok('report: a very long report is shortened to a link GitHub accepts', long.length <= 7500 && /shortened/.test(decodeURIComponent(long)));
 }
 
+// The Claude Code hook: a Node.js path that survives "brew upgrade", "claude on" repairs a broken one, the doctor sees it
+{
+  const { stableNode, hookWorks } = require('../lib/claude-hook.js');
+  if (process.platform !== 'win32') { // Homebrew is macOS and Linux only
+    const brew = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-brew-'));
+    const real = path.join(brew, 'Cellar', 'node@24', '24.1.0', 'bin', 'node'), other = path.join(brew, 'Cellar', 'node', '25.0.0', 'bin', 'node');
+    for (const f of [real, other]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); }
+    fs.mkdirSync(path.join(brew, 'opt')); fs.symlinkSync(path.join(brew, 'Cellar', 'node@24', '24.1.0'), path.join(brew, 'opt', 'node@24'));
+    ok('hook: Homebrew\'s Node.js is named by the link without the version in it', stableNode(real) === path.join(brew, 'opt', 'node@24', 'bin', 'node'));
+    ok('hook: no such link, or not Homebrew: the path stays as it is', stableNode(other) === other && stableNode('/usr/local/bin/node') === '/usr/local/bin/node');
+  }
+  const uh = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-user-')), ph = path.join(uh, '.pocket-terminal'), settings = path.join(uh, '.claude', 'settings.json');
+  fs.mkdirSync(path.join(ph, 'app', 'agent'), { recursive: true }); fs.writeFileSync(path.join(ph, 'app', 'VERSION'), '7.7.3\n');
+  for (const f of ['agent.js', 'hook.js']) fs.writeFileSync(path.join(ph, 'app', 'agent', f), '');
+  fs.mkdirSync(path.dirname(settings)); fs.writeFileSync(settings, JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } }));
+  const env = { ...process.env, HOME: uh, USERPROFILE: uh, POCKET_HOME: ph, POCKET_DOCTOR_NET: '0' };
+  const cli = (...a) => spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'cli.js'), ...a], { encoding: 'utf8', env });
+  const doctor = () => spawnSync(process.execPath, [path.join(__dirname, '..', 'doctor.js')], { encoding: 'utf8', env }).stdout;
+  const read = () => JSON.parse(fs.readFileSync(settings, 'utf8'));
+  const mine = (cfg) => Object.values(cfg.hooks).flat().flatMap((g) => g.hooks).filter((h) => h.command.includes('hook.js'));
+  ok('doctor: says nothing about Claude Code when it is not connected', !/Claude Code/.test(doctor()));
+  cli('claude', 'on');
+  ok('claude on: five hooks that name a Node.js that exists, your own settings kept', mine(read()).length === 5 && hookWorks(settings) === true && read().model === 'x' && JSON.stringify(read()).includes('say done'));
+  ok('doctor: Claude Code is connected', /✓ Claude Code is connected/.test(doctor()));
+  const cfg = read(); for (const h of mine(cfg)) h.command = h.command.replace(/^"[^"]+"/, `"${path.join(uh, 'Cellar', 'node', '1.0.0', 'bin', 'node')}"`);
+  fs.writeFileSync(settings, JSON.stringify(cfg));
+  const sick = doctor();
+  ok('doctor: a hook that names a Node.js that is gone is the thing to fix, with the fix and no folder names', hookWorks(settings) === false && /✗ Claude Code is connected, but its hook points at a file that is gone/.test(sick) && /npx pocket-terminal claude on/.test(sick) && !sick.includes(uh));
+  cli('claude', 'on');
+  ok('claude on: repairs it, with no doubles', mine(read()).length === 5 && hookWorks(settings) === true && JSON.stringify(read()).includes('say done'));
+  cli('claude', 'off');
+  ok('claude off: our hooks are gone, yours stay', hookWorks(settings) === null && JSON.stringify(read()).includes('say done'));
+}
+
 // The anonymous weekly count (lib/stats.js): what it sends, and that "off" means nothing is sent
 (async () => {
   const http = require('http');

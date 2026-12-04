@@ -84,7 +84,7 @@ function startLocal({ core, log, dir }) {
     async function mcpCall(m) {
       const who = String(m.client || 'An AI agent').replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 40) || 'An AI agent';
       const text = (v, n) => String(v == null ? '' : v).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ' ').trim().slice(0, n);
-      const all = () => [...new Set(core.keys().map((k) => k.slice(0, k.indexOf(':') + 1)).concat('local:'))].flatMap((p) => core.list(p).map((s) => ({ ...s, key: p + s.sid })));
+      const all = () => [...new Set(core.keys().map((k) => (k.includes(':') ? k.slice(0, k.indexOf(':') + 1) : k)) /* "shared" has no ':' */.concat('local:'))].flatMap((p) => core.list(p).map((s) => ({ ...s, key: p + s.sid })));
       switch (m.op) {
         case 'ask': {
           const q = text(m.question, 300); if (!q) return { error: 'Write the question.' };
@@ -105,7 +105,7 @@ function startLocal({ core, log, dir }) {
         case 'terminals':
           return { terminals: all().filter((s) => !s.ask).map((s) => ({ id: s.key, program: s.ext ? s.agent : s.program || null, state: s.waiting ? 'blocked' : s.state || (s.busy ? 'working' : 'idle'), folder: s.cwd || null, question: s.waiting ? s.question : null, task: s.task ? s.task.title : null, branch: s.git ? s.git.branch : null })) };
         case 'read': {
-          const key = String(m.id || ''); if (!core.isSession(key)) return { error: 'No terminal with that id. See list_terminals.' };
+          const key = String(m.id || ''); if (!core.isSession(key)) return { error: /^local:[QC]-/.test(key) ? 'That one runs outside Pocket Terminal (for example Claude Code connected with "claude on"), so there is no screen to read.' : 'No terminal with that id. See list_terminals.' };
           const { plain } = require('./rules');
           const rows = plain(core.session(key).screen()).split('\n').map((l) => l.replace(/\s+$/, '')).filter((l, i, a) => l || (a[i - 1] || '')); // no runs of empty lines
           return { text: rows.slice(-Math.min(200, Math.max(5, Number(m.lines) || 40))).join('\n').slice(-12000) };

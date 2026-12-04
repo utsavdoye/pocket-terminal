@@ -87,7 +87,7 @@ export function setupEverywhere(ctx, t) {
       return head + `<div class="list">${o.list.map((a) => {
         if (a.st === 'blocked') blocked++;
         const k = `${o.topic}|${a.sid}`;
-        const btns = a.st !== 'blocked' ? '' : a.ask ? [['Allow', 'yes', 'yes'], ['Deny', 'no']] : [['Yes', 'yes', 'yes'], ['No', 'no'], ['🎤 Say', 'say']];
+        const btns = a.st !== 'blocked' ? '' : a.ask && !a.words ? [['Allow', 'yes', 'yes'], ['Deny', 'no']] : [['Yes', 'yes', 'yes'], ['No', 'no'], ['🎤 Say', 'say']];
         return `<div class="item agent s-${a.st === 'blocked' ? 'wait' : a.st === 'working' ? 'work' : 'idle'}">
           <div class="ag-top"><i class="st ${DOT[a.st] || 's-idle'}"></i><span class="ag-name"><b>${esc(nice(a.p))}</b>${a.t ? `<em class="ag-task">${esc(a.t)}</em>` : ''}<small>${esc(a.cwd || '')}</small></span><span class="ag-tag">${esc(a.st)}${a.at ? ' · ' + esc(ago(a.at)) : ''}</span></div>
           ${a.st === 'blocked' ? `<p class="ag-q">${esc(a.q || 'It is waiting for your answer.')}</p><div class="needs-btns ag-btns">${btns.map(([l, v, c]) => `<button type="button" data-oans="${esc(k)}" data-a="${v}"${c ? ` class="${c}"` : ''}>${esc(l)}</button>`).join('')}</div>` : ''}

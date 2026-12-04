@@ -7,7 +7,7 @@
 #   1. installs the agent's packages
 #   2. allows wake-up alarms so the PC can check in while asleep
 #   3. starts the agent now and at every sign-in (hidden, restarts itself if it crashes)
-#   4. shows a QR code: scan it with your phone to pair
+#   4. shows a QR code: scan it with your phone to pair (only if no phone is paired yet)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $Dir = Join-Path $HOME '.pocket-terminal'
@@ -73,4 +73,4 @@ if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'agent running' -Qu
 else { Write-Host "Agent started. If something's off, see: $log" }
 
 Write-Host ''
-& $node pair.js
+& $node pair.js --if-none

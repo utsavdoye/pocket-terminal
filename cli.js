@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Pocket Terminal from npm:
 //
-//   npx pocket-terminal            install (or update) and pair a phone
+//   npx pocket-terminal            install (or update); pairs a phone if none is paired yet
 //   npx pocket-terminal pair       pair another phone
 //   npx pocket-terminal list       phones that can connect
 //   npx pocket-terminal remove N   lock a phone out (number or name, or "all")
@@ -71,7 +71,8 @@ function install() {
     : run('bash', [path.join(AGENT, 'install.sh')], { cwd: AGENT });
   if (!code) {
     console.log('\nTip: start an agent here and keep it on your phone too:  npx pocket-terminal run claude');
-    if (fs.existsSync(path.join(os.homedir(), '.claude'))) console.log('Claude Code (also in VS Code): let its questions reach your phone:  npx pocket-terminal claude on');
+    if (claudeOn()) claudeHooks(true); // Node.js may have moved since "claude on": write the hook again
+    else if (fs.existsSync(path.join(os.homedir(), '.claude'))) console.log('Claude Code (also in VS Code): let its questions reach your phone:  npx pocket-terminal claude on');
   }
   process.exit(code);
 }
@@ -79,7 +80,8 @@ function install() {
 // ---- Claude Code: add (or remove) our hook in ~/.claude/settings.json, keeping everything else ----
 const CLAUDE = path.join(os.homedir(), '.claude', 'settings.json');
 const HOOK = path.join(AGENT, 'hook.js');
-const ours = (h) => h && typeof h.command === 'string' && h.command.includes('hook.js') && h.command.includes('.pocket-terminal');
+const { ours, stableNode } = require(path.join(__dirname, 'agent', 'lib', 'claude-hook.js'));
+const claudeOn = () => { try { return JSON.stringify(JSON.parse(fs.readFileSync(CLAUDE, 'utf8')).hooks || {}).includes('.pocket-terminal'); } catch { return false; } };
 function claudeHooks(on) {
   let cfg = {};
   if (fs.existsSync(CLAUDE)) {
@@ -94,7 +96,7 @@ function claudeHooks(on) {
     if (!hooks[ev].length) delete hooks[ev];
   }
   if (on) {
-    const command = `"${process.execPath}" "${HOOK}"`;
+    const command = `"${stableNode(process.execPath)}" "${HOOK}"`;
     const add = (ev, timeout, matcher) => { (hooks[ev] = hooks[ev] || []).push({ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command, timeout }] }); };
     add('PermissionRequest', 3600, '*');
     add('UserPromptSubmit', 5); add('PreToolUse', 5, '*'); add('PostToolUse', 5, '*'); add('Stop', 5);
@@ -104,7 +106,6 @@ function claudeHooks(on) {
   fs.writeFileSync(CLAUDE, JSON.stringify(cfg, null, 2) + '\n');
 }
 function claude(sub) {
-  const isOn = () => { try { return JSON.stringify(JSON.parse(fs.readFileSync(CLAUDE, 'utf8')).hooks || {}).includes('.pocket-terminal'); } catch { return false; } };
   if (sub === 'on') {
     needFile('hook.js', '"claude on"'); claudeHooks(true);
     console.log(`Claude Code is connected to Pocket Terminal.
@@ -117,7 +118,7 @@ function claude(sub) {
 Works in the terminal, VS Code and the desktop app. Restart Claude Code to pick it up.
 Turn off:  npx pocket-terminal claude off`);
   } else if (sub === 'off') { claudeHooks(false); console.log('Claude Code is no longer connected to Pocket Terminal.'); }
-  else console.log(isOn() ? 'Claude Code is connected. (npx pocket-terminal claude off to stop)' : 'Not connected. Run:  npx pocket-terminal claude on');
+  else console.log(claudeOn() ? 'Claude Code is connected. (npx pocket-terminal claude off to stop)' : 'Not connected. Run:  npx pocket-terminal claude on');
 }
 
 const node = (args) => process.exit(run(process.execPath, [path.join(AGENT, 'pair.js'), ...args], { cwd: AGENT }));
@@ -163,7 +164,7 @@ switch (cmd) {
   default:
     console.log(`Pocket Terminal ${VERSION}: your computer's terminal on your phone.
 
-  npx pocket-terminal            install or update, then pair a phone
+  npx pocket-terminal            install or update (pairs a phone if none is paired yet)
   npx pocket-terminal pair       pair another phone
   npx pocket-terminal run CMD    run a command here and on your phone (e.g. run claude)
   npx pocket-terminal claude on  Claude Code asks your phone when you're away

@@ -1,5 +1,11 @@
 # Changelog
 
+## Next release
+- **Fixed: "hook failed" in Claude Code after a Node.js update.** `claude on` wrote Node.js's full path into Claude Code's settings. With Homebrew that path has the version in it, so the next `brew upgrade` deleted it, every hook failed, and questions stopped reaching the phone. It now uses Homebrew's path without the version. Updating Pocket Terminal writes the hook again if you had it on, so one update repairs it. The doctor says when the hook points at a file that is gone.
+- **Updating no longer pairs your phone again.** `npx pocket-terminal` showed a QR code on every update, and scanning it added the same phone a second time. Each copy sent its own messages, which could hit ntfy.sh's daily limit ("answered 429"). Now it only asks you to scan when no phone is paired. Pair another phone: `npx pocket-terminal pair`.
+- **Questions from your AI agents (MCP `ask_phone`) are easier to answer.** The notification now says "Tap to answer in your own words" (the notification itself can only hold Yes and No). On another computer's page in the Agents list they showed Allow / Deny; now Yes, No and Say, like everywhere else.
+- **Fixed for MCP:** `list_terminals` listed every terminal twice. `read_terminal` on Claude Code connected with `claude on` now says it has no screen to read, instead of "no terminal with that id".
+
 ## 7.7.3 (2026-11-28)
 - **Fixed: a quick agent could keep a task "running" forever.** If an agent finished before Pocket Terminal noticed it working, its task never ended (and a race never got to "pick the winner"). Now any output from it after its first moments counts. This is also why 7.7.0 to 7.7.2 never reached npm: a test caught it.
 

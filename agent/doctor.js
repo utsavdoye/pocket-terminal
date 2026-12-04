@@ -151,6 +151,11 @@ function log() {
   await boards(cfg);
   if (have) { await direct(cfg); notifications(); await wakeups(); }
   if (have) { const st = require('./lib/stats'); ok(st.isOff(DIR) ? 'Weekly count: off' : 'Weekly count: on (a random id, the version and the kind of computer, once a day; npx pocket-terminal stats off)'); }
+  if (have) { // Claude Code's hook names Node.js by its full path: an update of Node.js can move it
+    const works = require('./lib/claude-hook').hookWorks(path.join(os.homedir(), '.claude', 'settings.json'));
+    if (works) ok('Claude Code is connected (its questions reach your phone)');
+    else if (works === false) bad('Claude Code is connected, but its hook points at a file that is gone (an update of Node.js does this)', 'Run:  npx pocket-terminal claude on   then restart Claude Code.');
+  }
   const lg = log();
   if (have && lg.last) {
     const min = Math.round((Date.now() - lg.last) / 60e3);

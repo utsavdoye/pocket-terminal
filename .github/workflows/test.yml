@@ -75,6 +75,8 @@ jobs:
         run: python test/e2e_tools.py | tee out.txt && grep -q "ALL OK" out.txt
       - name: Agents started on the computer and Claude Code's hook
         run: python test/e2e_hooks.py | tee out.txt && grep -q "ALL OK" out.txt
+      - name: MCP tools, end to end (an agent asks, you answer on the phone)
+        run: python test/e2e_mcp.py | tee out.txt && grep -q "ALL OK" out.txt
       - name: The sleeping laptop wakes when the app says
         run: python test/e2e_wake.py | tee out.txt && grep -q "ALL OK" out.txt
       - name: Several computers on one phone

@@ -67,6 +67,15 @@ try:
     check(4, 'and it counts on the Agents button', wait(lambda: pg.inner_text('#dockBadge').strip() not in ('', '0'), 5))
     pg.click('#others [data-a=yes]')
     check(5, 'answered from here, through the board: the Desktop got "y"', wait(lambda: 'desk-got-y' in ''.join(out), 20))
+    # An AI agent's own question (MCP ask_phone) on the Desktop: Yes, No or your words, not Allow / Deny.
+    mc=subprocess.Popen(['node','mcp.js'],cwd=R+'/agent',env=envs['Desktop'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    mc.stdin.write(json.dumps({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'ask_phone','arguments':{'question':'Which colour?','wait_minutes':2}}})+'\n'); mc.stdin.flush()
+    card='#others .agent:has-text("Which colour")'
+    check('5b', 'an MCP question on the other computer has Yes, No and Say', wait(lambda: pg.is_visible(card) and [w for w in pg.inner_text(card+' .ag-btns').split() if w.isalpha()]==['Yes','No','Say'], 30))
+    pg.click(card+' [data-a=say]'); pg.fill('#others [data-osay] input', 'Blue please'); pg.click('#others [data-osay] button')
+    line=mc.stdout.readline()
+    check('5c', 'your words reach the agent on the other computer', 'own words: \\"Blue please\\"' in line)
+    mc.kill()
 
     # ---- 2. a race: two agents, each in its own copy; keep one ----
     ph.nav(pg,'work'); pg.wait_for_selector('#pane-work.on')
