@@ -52,7 +52,10 @@ export function setupUi() {
     pushKey: getPushKey, drain, ask: () => doAsk(), demo: DEMO, viewer: !!state.S.viewer,
     onSwitchRequest: (fn) => { switchReq = fn; },
     openSession: (sid) => {
-      if (/^[QC]-/.test(String(sid))) return openSheet('sessions'); // an agent's question or status: the dashboard
+      if (/^[QC]-/.test(String(sid))) { // an agent's question or status: the dashboard (Claude Code running elsewhere: its chat)
+        if (/^C-/.test(String(sid)) && state.dc && state.dc.readyState === 'open' && switchReq) return switchReq(sid);
+        return openSheet('sessions');
+      }
       if (state.dc && state.dc.readyState === 'open' && switchReq) switchReq(sid); else { setSid(sid); state.attachFresh = false; }
     },
   });

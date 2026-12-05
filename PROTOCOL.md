@@ -168,6 +168,8 @@ If more than 48 KB waits on the link, the computer drops the backlog. When the l
 | `answer` | `sid`, `d` | Answer a waiting session without opening it. For a terminal, `d` is what to type (1–16 characters, only while it is asking). For a `Q-` question, `d` must be `yes` or `no`. Reply: `answered`. |
 | `reply` | `sid`, `text` | Answer in your own words (up to 500 characters). On a choice menu the computer presses Esc first, then types the text. Reply: `answered`. |
 | `diff` | `id`, `sid` | `git diff` of that session's folder. Reply: `diff`. |
+| `chat` | `id`, `sid` (a `C-` agent) | Follow its chat (Claude Code's log), read-only. Reply: `chat`, then `chat-more` whenever something new is said. One chat per link: a new `chat` replaces the old one. |
+| `chat-stop` | (none) | Stop following the chat. Closing the link stops it too. |
 | `auto-get` | none | Read the auto-approve rules. Reply: `auto`. |
 | `auto-set` | `cfg` {`enabled`, `allow`, `ask`} | Save them (max 60 words per list, 60 characters each). `allow`: always yes; `ask`: always ask (a word matches where a word starts; with spaces or symbols, anywhere). Passwords, `sudo` and `rm -rf` always ask. Reply: `auto`. |
 | `git` | `id`, `sid`, `what` (`commit` / `push`), `msg` (commit message, max 500) | Commit everything in that session's folder (`git add -A`, `git commit -m`), or push its branch (`-u origin <branch>` the first time). git never stops to ask for a login (`GIT_TERMINAL_PROMPT=0`). Reply: `git` with `ok`, `commit` / `branch`, and `info` (`branch`, `upstream`, `ahead`, `behind`, `dirty`), or `error`. |
@@ -220,10 +222,12 @@ If more than 48 KB waits on the link, the computer drops the backlog. When the l
 | `alert` | `kind`, `sid`, `program`, and by kind: `text`, `menu`, `ask`, `words`, `cwd`, `choices`, `rule`, `seconds`, `changes`, `last` | Something happened. `kind`: `input` (needs you), `done` (a program finished; `seconds`, `changes` {`files`, `add`, `del`, `fresh`}, `last`: up to 3 of the last lines it printed, without the prompt or anything that looks like a secret), `quiet` (Windows: output stopped), `auto` (auto-approved; `rule`), `gone` (the question went away), `match` (a watch fired; `pattern`, `text`: the line), `task` (the queue, a race or a hand-off finished; `title`, `body`; to every phone). Comes for the session on screen, and for every `Q-`/`C-` id. |
 | `pong` | none | Reply to `ping`. The phone shows the round-trip time. |
 | `result` | `id`, `code`, `out` | A `cmd` finished (output max 64 KB, 10 min time limit). Sent to every open link of this phone. |
-| `sessions` | `list`, `current` | All sessions this phone can see. Each item: `sid`, `program`, `busy`, `running`, `waiting`, `lastOut`, `created`, `viewers`, `line`, `question`, `menu`, `askedAt`, `since`, `done`, `cwd`, `state` (`blocked` / `working` / `idle`: printing in the last 15 s), `stateAt`, `git` {`branch`, `ahead`, `behind`, `dirty`, `upstream`}, `watches` [{`id`, `text`}], `task` {`id`, `kind`, `title`}; `ask: true` for a `Q-` question; `ext: true` and `agent` for a `C-` agent. |
+| `sessions` | `list`, `current` | All sessions this phone can see. Each item: `sid`, `program`, `busy`, `running`, `waiting`, `lastOut`, `created`, `viewers`, `line`, `question`, `menu`, `askedAt`, `since`, `done`, `cwd`, `state` (`blocked` / `working` / `idle`: printing in the last 15 s), `stateAt`, `git` {`branch`, `ahead`, `behind`, `dirty`, `upstream`}, `watches` [{`id`, `text`}], `task` {`id`, `kind`, `title`}; `ask: true` for a `Q-` question; `ext: true` and `agent` for a `C-` agent, with `chat: 1` when its chat can be shown. |
 | `switched` | `sid` | The switch worked. The phone saves `sid` as its own. |
 | `answered` | `sid`, `ok` | Result of `answer` or `reply`. (A viewer's `answered` has no `sid`.) |
 | `diff` | `id`, `folder`, `diff`, `cut`, `fresh` or `id`, `error` | The change list (cut at 200 KB), and new files not in git yet (max 100). |
+| `chat` | `id`, `sid`, `items` or `id`, `error` | The chat so far (its last 300 items). Each item: `who` (`you` / `claude` / `tool`) and `t` (text, max 4000 characters; a tool is one line such as `Run: npm test`). Not Claude's thinking or what tools printed. `error` if the chat view is off (`npx pocket-terminal chat off`) or there is no log yet. |
+| `chat-more` | `sid`, `items` | New items of the chat being followed. |
 | `auto` | `enabled`, `allow`, `ask` | The auto-yes rules. |
 | `git`, `watch`, `clip`, `tasks` | see the requests above | Replies. |
 | `push-ok` | `quiet`, or `off: true`, or `error` | Push address saved, removed, or refused. |
@@ -281,7 +285,7 @@ No first line within 10 s also closes it. Lines over 1 MB in total close it.
 
 | First message | Fields | What happens |
 |---|---|---|
-| `event` | `agent`, `session`, `cwd`, `kind` (`busy` / `stop`), `away` | An agent outside Pocket Terminal is working or finished. It shows as a `C-` entry. A `stop` after 20 s or more of work sends a `done` alert, if `away` is not false. Reply: `{ok: true}`, then the socket closes. |
+| `event` | `agent`, `session`, `cwd`, `transcript`, `kind` (`busy` / `stop`), `away` | An agent outside Pocket Terminal is working or finished. It shows as a `C-` entry. `transcript`: Claude Code's chat log (kept only if it is a `.jsonl` file inside `~/.claude/projects`), for the phone's `chat`. A `stop` after 20 s or more of work sends a `done` alert, if `away` is not false. Reply: `{ok: true}`, then the socket closes. |
 | `ask` | `agent`, `text`, `cwd` | A permission question. It shows as a `Q-` entry with Allow/Deny. The socket stays open. When answered, the reply is `{t: 'decision', v}` with `v` = `yes`, `no` or null. Closing the socket withdraws the question. |
 | `run` | `cmd` (max 4000), `cwd`, `env`, `cols`, `rows` | Start a command in a new `L-` session. Reply: `{t: 'started', sid}`. Then the computer sends `{t: 'o', d}` and `{t: 'exit', code}`. The client sends `{t: 'i', d}` (keys) and `{t: 'r', cols, rows}`. Typing from this window resizes the session back to this window's size. Closing the window leaves the session running. |
 | `terminals` | (none) | The terminals that `open` can show: real screens only (no `Q-` questions, no `C-` agents running elsewhere). Reply: `{list: [{id, program, folder, state}]}`, then the socket closes. |
@@ -343,7 +347,7 @@ A viewer computer:
 
 - reads only `hello` and `offer` notes, and ignores `pta1.` tokens;
 - on the link, reacts only to `ping`, `attach` (always shows the shared session), and, if the link was made with `canAnswer`, `answer` with `a` = a choice name. The computer turns the name into keys with `choicesFor`;
-- ignores typing, resizing, commands, settings, files, websites, sessions, sharing and notifications;
+- ignores typing, resizing, commands, settings, files, websites, sessions, chats, sharing and notifications;
 - sends `hi` with `viewer: true`, then `alert` (`kind: input`) if the session is asking right now;
 - never sends notifications and never keeps the computer awake.
 

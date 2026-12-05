@@ -57,7 +57,7 @@ export function setupAgents(ctx, t) {
       return `<div class="item agent s-${st}${cur ? ' cur' : ''}">
         <div class="ag-top"><i class="st s-${st}"></i><span class="ag-name"><b>${esc(title)}</b>${s.task ? `<em class="ag-task">${esc(s.task.title)}</em>` : ''}<small>${s.cwd ? esc(s.cwd) : ''}${branch(s.git)}</small></span><span class="ag-tag">${esc(tag)}</span></div>
         ${body}${w ? `<div class="wchips">${w}</div>` : ''}${wform}
-        ${term || s.ext ? `<div class="ag-acts">${term ? `<button class="btn small ghost" data-sw="${esc(s.sid)}" type="button">${cur ? 'Open · on screen' : 'Open'}</button>` : ''}${changes ? `<button class="btn small ghost" data-diff="${esc(s.sid)}" type="button">Changes</button>` : ''}${term && s.running ? `<button class="btn small ghost" data-watch="${esc(s.sid)}" type="button" aria-label="Tell me when it says something">🔔</button>` : ''}${others > 0 ? `<span class="ag-eye">👁 ${others}</span>` : ''}${!cur ? `<button class="x" data-close="${esc(s.sid)}" type="button" aria-label="${s.ext ? 'Remove from the list' : 'Close terminal'}">✕</button>` : ''}</div>` : ''}</div>`;
+        ${term || s.ext ? `<div class="ag-acts">${term ? `<button class="btn small ghost" data-sw="${esc(s.sid)}" type="button">${cur ? 'Open · on screen' : 'Open'}</button>` : ''}${s.ext && s.chat ? `<button class="btn small ghost" data-chat="${esc(s.sid)}" type="button">Chat</button>` : ''}${changes ? `<button class="btn small ghost" data-diff="${esc(s.sid)}" type="button">Changes</button>` : ''}${term && s.running ? `<button class="btn small ghost" data-watch="${esc(s.sid)}" type="button" aria-label="Tell me when it says something">🔔</button>` : ''}${others > 0 ? `<span class="ag-eye">👁 ${others}</span>` : ''}${!cur ? `<button class="x" data-close="${esc(s.sid)}" type="button" aria-label="${s.ext ? 'Remove from the list' : 'Close terminal'}">✕</button>` : ''}</div>` : ''}</div>`;
     }).join('') : '<div class="empty">Connect to see your agents and terminals.</div>');
     if (watchFor) { const f = $('sessList').querySelector('[data-wform] input'); if (f && document.activeElement !== f) f.focus(); }
     t.paintOthers && t.paintOthers();
@@ -122,6 +122,7 @@ export function setupAgents(ctx, t) {
       a.disabled = true; navigator.vibrate && navigator.vibrate(10); ctx.send({ t: 'answer', sid: a.dataset.ans, d: b[1] }); return;
     }
     const df = e.target.closest('[data-diff]'); if (df) return openDiff(df.dataset.diff);
+    const ch = e.target.closest('[data-chat]'); if (ch) return openChat(ch.dataset.chat);
     const wb = e.target.closest('[data-watch]'); if (wb) { watchFor = watchFor === wb.dataset.watch ? null : wb.dataset.watch; paintSessions(); return; }
     const uw = e.target.closest('[data-unwatch]'); if (uw) { ctx.send({ t: 'watch-rm', id: ctx.newId(), sid: uw.dataset.unwatch, wid: uw.dataset.w }); refreshSessionsSoon(); return; }
     const c = e.target.closest('[data-close]');
@@ -236,7 +237,32 @@ export function setupAgents(ctx, t) {
     notes = []; picked = -1; paintReview(); ctx.closeSheet();
     if (sid !== current) { switchTo(sid); setTimeout(go, 1200); } else go();
   };
-  function switchTo(sid) { if (/^[QC]-/.test(String(sid))) return ctx.openSheet('sessions'); const sz = ctx.size(); ctx.send({ t: 'switch', sid, cols: sz.cols, rows: sz.rows }); }
+  // The chat of Claude Code running outside Pocket Terminal: what you and Claude said, live, read-only.
+  let chatSid = null;
+  const addChat = (items) => {
+    const box = $('chatOut'), last = box.lastElementChild, seen = !last || last.getBoundingClientRect().top < innerHeight; // were you at the end?
+    box.insertAdjacentHTML('beforeend', items.map((i) => `<div class="cm cm-${esc(i.who)}">${esc(i.t)}</div>`).join(''));
+    if (seen && box.lastElementChild) box.lastElementChild.scrollIntoView({ block: 'end' });
+  };
+  function openChat(sid) {
+    if (!ctx.live()) return toast('Connect first');
+    chatSid = sid; $('chatInfo').textContent = 'Loading the chat…'; $('chatOut').innerHTML = ''; ctx.openSheet('chat');
+    const id = ctx.newId();
+    ctx.listen(id, (m) => {
+      ctx.unlisten(id); if (chatSid !== sid) return;
+      if (m.error) { $('chatInfo').textContent = m.error; return; }
+      const s = sessions.find((x) => x.sid === sid);
+      $('chatInfo').textContent = `${s && s.cwd ? s.cwd + ' · ' : ''}Live. To reply, use the computer${m.items.length ? '' : ' (nothing said yet)'}.`;
+      addChat(m.items);
+    });
+    ctx.send({ t: 'chat', id, sid });
+  }
+  ctx.on('chat-more', (m) => {
+    if (m.sid !== chatSid) return;
+    if (!ctx.pageOpen('chat')) { chatSid = null; ctx.send({ t: 'chat-stop' }); return; } // you left the chat: stop following it
+    addChat(m.items || []);
+  });
+  function switchTo(sid) { if (/^C-/.test(String(sid))) return openChat(sid); if (/^Q-/.test(String(sid))) return ctx.openSheet('sessions'); const sz = ctx.size(); ctx.send({ t: 'switch', sid, cols: sz.cols, rows: sz.rows }); }
   $('sessNew').onclick = () => { if (!ctx.live()) return toast('Connect first'); switchTo(ctx.newId()); ctx.closeSheet(); toast('New terminal'); };
   ctx.onPage('sessions', () => { refreshSessions(); ctx.send({ t: 'shares' }); });
   ctx.onSwitchRequest(switchTo); // from a notification tap

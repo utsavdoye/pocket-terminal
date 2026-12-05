@@ -16,27 +16,13 @@ const os = require('os');
 const path = require('path');
 const { connect, lines } = require('./lib/local');
 const { idleSeconds } = require('./lib/idle');
+const { describe } = require('./lib/chat'); // one short line saying what Claude wants to do
 
 const DIR = process.env.POCKET_HOME || path.join(os.homedir(), '.pocket-terminal');
 const AGENT = 'Claude Code';
 const MAX_WAIT = 50 * 60e3; // below the hook timeout set up by "claude on" (1 h)
 const quit = (out) => { if (out) process.stdout.write(JSON.stringify(out)); process.exit(0); };
 const settings = () => { try { return { mode: 'away', awaySeconds: 60, ...JSON.parse(fs.readFileSync(path.join(DIR, 'claude.json'), 'utf8')) }; } catch { return { mode: 'away', awaySeconds: 60 }; } };
-
-// One short line saying what Claude wants to do.
-function describe(tool, input = {}) {
-  const short = (s, n = 160) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-  const file = (p) => short(String(p || '').replace(os.homedir(), '~'), 120);
-  switch (tool) {
-    case 'Bash': return `Run: ${short(input.command)}`;
-    case 'Edit': case 'MultiEdit': return `Edit ${file(input.file_path)}`;
-    case 'Write': return `Write ${file(input.file_path)}`;
-    case 'NotebookEdit': return `Edit notebook ${file(input.notebook_path)}`;
-    case 'WebFetch': return `Open ${short(input.url, 120)}`;
-    case 'WebSearch': return `Search the web: ${short(input.query, 120)}`;
-    default: return `Use ${short(tool, 60)}${input && typeof input === 'object' && Object.keys(input).length ? ': ' + short(JSON.stringify(input), 120) : ''}`;
-  }
-}
 
 async function permission(h) {
   const cfg = settings();
@@ -66,7 +52,7 @@ async function event(h, kind) {
   try {
     let away = true; // "finished" only buzzes your phone when you're away from the computer
     if (kind === 'stop') { const cfg = settings(); if (cfg.mode === 'off') return quit(); if (cfg.mode !== 'always') { const i = await idleSeconds(); away = i === null || i >= Math.max(10, Number(cfg.awaySeconds) || 60); } }
-    const c = await connect(DIR, { t: 'event', agent: AGENT, session: h.session_id, cwd: h.cwd, kind, away }, { timeout: 800 });
+    const c = await connect(DIR, { t: 'event', agent: AGENT, session: h.session_id, cwd: h.cwd, transcript: h.transcript_path, kind, away }, { timeout: 800 });
     c.on('data', () => c.end()); c.on('close', () => quit()); setTimeout(quit, 800);
   } catch { quit(); }
 }

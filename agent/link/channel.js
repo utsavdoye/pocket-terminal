@@ -169,6 +169,7 @@ function startChannel(ctx) {
       clearTimeout(attachTimer);
       for (const st of L.gets.values()) st.cancelled = true;
       for (const r of L.puts.values()) r.abort();
+      if (L.chat) L.chat.stop();
       peers.delete(send); sess && sess.leave(client); clearTimeout(flushT);
       if (!viewer) power && power.setPhoneWanting(peers.size > 0);
       log(`${viewer ? 'viewer' : 'phone'} disconnected (${peers.size} open)`);

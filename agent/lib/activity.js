@@ -38,6 +38,7 @@ const WHAT = {
   share: (e) => `made a live-view link (${e.minutes} min${e.canAnswer ? ', can answer' : ''})`,
   unshare: () => 'stopped a live-view link',
   'close-terminal': (e) => `closed terminal ${e.sid}`,
+  chat: () => 'opened the chat of Claude Code',
   notifications: (e) => `turned notifications ${e.on ? 'on' : 'off'}`,
   schedule: () => 'saved a schedule',
   github: () => 'set up GitHub issues for a project',

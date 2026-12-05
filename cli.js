@@ -11,6 +11,7 @@
 //   npx pocket-terminal mcp        tools for AI agents (MCP): ask you on the phone, start tasks and races
 //   npx pocket-terminal report     something wrong? opens a GitHub issue with the doctor's report filled in
 //   npx pocket-terminal stats off  stop the anonymous weekly count (on: stats on)
+//   npx pocket-terminal chat off   your phone stops showing Claude Code's chat (on: chat on)
 //   npx pocket-terminal activity   what your phones did here (connected, files, answers…)
 //   npx pocket-terminal logs       what the agent is doing
 //   npx pocket-terminal doctor     check the setup; prints a report for a bug report
@@ -141,6 +142,15 @@ switch (cmd) {
     console.log('\nNever what you typed or what commands printed. Lock a phone out:  npx pocket-terminal remove N');
     break;
   }
+  case 'chat': { // the phone's chat view of Claude Code running outside Pocket Terminal (agent/lib/chat.js)
+    const ch = require(path.join(__dirname, 'agent', 'lib', 'chat.js'));
+    fs.mkdirSync(HOME, { recursive: true });
+    if (rest[0] === 'off' || rest[0] === 'on') ch.setOff(HOME, rest[0] === 'off');
+    else if (rest[0]) { console.error('Say on or off:  npx pocket-terminal chat off'); process.exit(1); }
+    console.log(ch.isOff(HOME) ? 'The chat view is off. Your phone shows that Claude Code is working, but not what it says.\nTurn it on:   npx pocket-terminal chat on'
+      : 'The chat view is on. Tap "Chat" on a Claude Code card on your phone to read what you and Claude said, live.\nIt goes only to your paired phones, end-to-end encrypted, and is never logged.\nTurn it off:  npx pocket-terminal chat off');
+    break;
+  }
   case 'stats': { // the anonymous weekly count (agent/lib/stats.js)
     const st = require(path.join(__dirname, 'agent', 'lib', 'stats.js'));
     fs.mkdirSync(HOME, { recursive: true });
@@ -174,6 +184,7 @@ switch (cmd) {
   npx pocket-terminal mcp        tools for AI agents (add with: claude mcp add pocket-terminal -- npx -y pocket-terminal mcp)
   npx pocket-terminal report     something wrong? opens a GitHub issue with the doctor's report
   npx pocket-terminal stats off  stop the anonymous weekly count of computers
+  npx pocket-terminal chat off   your phone stops showing Claude Code's chat
   npx pocket-terminal list       phones that can connect
   npx pocket-terminal remove N   lock a phone out (number, name or "all")
   npx pocket-terminal activity   what your phones did here

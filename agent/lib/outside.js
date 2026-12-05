@@ -3,6 +3,7 @@
 // core.js owns the two maps (asks, ext) and lists them with the terminal sessions.
 
 const { gitChanges } = require('./git');
+const { okFile } = require('./chat');
 
 function outsideAgents({ asks, ext, events, log, tidy, busyChanged }) {
   // ---- AI agents running outside Pocket Terminal (e.g. Claude Code in VS Code), via their hooks ----
@@ -21,12 +22,13 @@ function outsideAgents({ asks, ext, events, log, tidy, busyChanged }) {
     return { key, decision: p, cancel: () => end(null), settle: end };
   }
   // Working / finished, from the agent's own hooks. Keeps the computer awake while it works.
-  function extEvent({ session, agent, cwd, kind, away = true }) {
+  function extEvent({ session, agent, cwd, transcript, kind, away = true }) {
     const id = String(session || 'x').replace(/[^\w-]/g, '').slice(0, 12) || 'x';
     const key = 'local:C-' + id, now = Date.now();
     let e = ext.get(key);
     if (!e) { e = { key, agent: String(agent || 'AI agent').slice(0, 40), cwd: null, since: now, last: now, busy: false, done: null, dir: null }; ext.set(key, e); }
     if (cwd) { e.dir = String(cwd); e.cwd = tidy(e.dir); }
+    if (transcript && transcript !== e.log) { e.log = transcript; e.file = okFile(transcript); } // its chat log (for the phone's chat view)
     e.last = now;
     if (kind === 'stop') {
       if (e.busy) {

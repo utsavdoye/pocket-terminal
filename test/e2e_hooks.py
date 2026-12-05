@@ -145,13 +145,27 @@ try:
     h.kill()
     check(14, 'hook: a dropped question vanishes from the phone', wait(lambda: not pg.is_visible('#needs'), 8))
 
-    # 5. Working / finished from the hook's other events.
+    # 5. Working / finished from the hook's other events. They also say where Claude Code keeps its chat.
+    TR=S+'/u/.claude/projects/-proj/sess-123.jsonl'; os.makedirs(os.path.dirname(TR))
+    J=lambda o: json.dumps(o)+'\n'
+    open(TR,'w').write(J({'type':'user','message':{'content':'fix the login bug'}})+J({'type':'assistant','message':{'content':[{'type':'thinking','thinking':'private-thoughts'},{'type':'text','text':'On it.'},{'type':'tool_use','name':'Bash','input':{'command':'npm test'}}]}})+J({'type':'user','message':{'content':[{'type':'tool_result','content':'tool-output-here'}]}}))
     for ev in ['UserPromptSubmit','PreToolUse']:
-        h,inp=hook(ev, 600, tool_name='Bash'); h.communicate(inp, timeout=10)
+        h,inp=hook(ev, 600, tool_name='Bash', transcript_path=TR); h.communicate(inp, timeout=10)
     ph.nav(pg,'sessions')
     check(15, 'hook: the dashboard shows Claude Code working, in its folder', wait(lambda: 'claude code' in pg.inner_text('#sessList').lower() and 'working' in pg.inner_text('#sessList').lower() and 'proj' in pg.inner_text('#sessList'), 10))
     h,inp=hook('Stop', 600); h.communicate(inp, timeout=10)
     check(16, 'hook: Stop marks it finished', wait(lambda: 'done' in pg.inner_text('#sessList').lower(), 10))
+    # 5b. Its chat, read-only and live on the phone.
+    wait(lambda: pg.is_visible('#sessList [data-chat]'), 10); pg.click('#sessList [data-chat]')
+    chat=lambda: pg.inner_text('#chatOut')
+    check('16d', 'chat: your words, Claude\'s reply and its tools (not its thinking or tool output)', wait(lambda: 'fix the login bug' in chat() and 'On it.' in chat() and 'Run: npm test' in chat(), 10) and 'private-thoughts' not in chat() and 'tool-output-here' not in chat())
+    open(TR,'a').write(J({'type':'assistant','message':{'content':[{'type':'text','text':'All tests pass now.'}]}}))
+    check('16e', 'chat: a new reply shows up live', wait(lambda: 'All tests pass now.' in chat(), 8))
+    check('16f', 'chat: never written to the log', not any(x in open(S+'/agent.log').read() for x in ['fix the login bug','On it.','All tests pass']))
+    subprocess.run(['node','cli.js','chat','off'],cwd=R,env=env,capture_output=True,timeout=10)
+    ph.nav(pg,'sessions'); wait(lambda: pg.is_visible('#sessList [data-chat]'), 10); pg.click('#sessList [data-chat]')
+    check('16g', 'chat off on the computer: the phone says so and shows nothing', wait(lambda: 'off on this computer' in pg.inner_text('#chatInfo'), 8) and not chat().strip())
+    subprocess.run(['node','cli.js','chat','on'],cwd=R,env=env,capture_output=True,timeout=10)
     # 6. You opened the app, then switched away before it connected (the computer was waking):
     #    once it's up, the phone gets one "it's awake, tap to connect" notification.
     import signal

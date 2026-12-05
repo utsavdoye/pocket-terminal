@@ -341,7 +341,7 @@ function createCore({ log, power, dir, host = null }) {
     const extra = prefix !== 'local:' ? [] : [
       ...[...asks.values()].map((a) => ({ sid: a.key.slice(6), program: a.agent, ask: true, words: a.words || undefined, busy: false, running: true, waiting: true, lastOut: a.at, created: a.at, viewers: 0, line: '',
         question: a.text, menu: false, askedAt: a.at, since: null, done: null, cwd: a.cwd })),
-      ...[...ext.values()].map((e) => ({ sid: e.key.slice(6), program: e.busy ? e.agent : null, ext: true, agent: e.agent, busy: e.busy, running: true, waiting: false, lastOut: e.last, created: e.since, viewers: 0, line: '',
+      ...[...ext.values()].map((e) => ({ sid: e.key.slice(6), program: e.busy ? e.agent : null, ext: true, agent: e.agent, chat: e.file ? 1 : undefined, busy: e.busy, running: true, waiting: false, lastOut: e.last, created: e.since, viewers: 0, line: '',
         question: null, menu: false, askedAt: null, since: e.busy ? e.since : null, done: e.done, cwd: e.cwd })),
     ];
     return extra.concat([...sessions.values()].filter((s) => s.key.startsWith(prefix)).sort((a, b) => a.created - b.created).map((s) => ({
@@ -503,6 +503,7 @@ function createCore({ log, power, dir, host = null }) {
 
   return {
     events, session, dropOthers, list, close, runJob, answer, reply, diff, getAuto: () => auto, setAuto, runIn, ask, extEvent,
+    chatFile: (key) => (ext.get(key) || {}).file || null,
     gitAct, folderFor, addWatch, removeWatch, startIn, info, keys: () => [...sessions.keys()],
     onOutput: (key, f) => { const s = sessions.get(key); if (!s) return () => {}; s.hear.add(f); return () => s.hear.delete(f); },
     isSession: (key) => sessions.has(key),

@@ -7,6 +7,7 @@ const preview = require('../lib/preview');
 const webpush = require('../lib/webpush');
 const clipboard = require('../lib/clipboard');
 const { choicesFor } = require('../lib/core');
+const chat = require('../lib/chat');
 
 // ctx: shared state (see direct.js). L: this link's state (see channel.js).
 function onMessage(ctx, L, raw) {
@@ -33,6 +34,16 @@ function onMessage(ctx, L, raw) {
     }
     case 'i': if (typeof m.d === 'string') { bind(null).input(m.d, L.client); L.typed += m.d.length; } break;
     case 'r': L.phoneSize = { cols: m.cols | 0, rows: m.rows | 0 }; if (sess) sess.resize(m.cols | 0, m.rows | 0, L.client); else L.size = { cols: m.cols, rows: m.rows }; break; // size before attach: keep it
+    // The chat of Claude Code running outside Pocket Terminal (read-only, live, never logged).
+    case 'chat': {
+      if (L.chat) L.chat.stop(); L.chat = null;
+      const off = chat.isOff(ctx.dir), f = !off && core.chatFile(keyFor(m.sid));
+      if (!f) { send({ t: 'chat', id: m.id, error: off ? 'The chat view is off on this computer. Turn it on there:  npx pocket-terminal chat on' : 'No chat to show yet. It appears after Claude Code\'s next step.' }); break; }
+      act({ ev: 'chat' });
+      L.chat = chat.follow(f, (items, first) => send(!first ? { t: 'chat-more', sid: m.sid, items } : items ? { t: 'chat', id: m.id, sid: m.sid, items } : { t: 'chat', id: m.id, error: 'Could not read its chat.' }));
+      break;
+    }
+    case 'chat-stop': if (L.chat) L.chat.stop(); L.chat = null; break;
     case 'cmd': act({ ev: 'command' }); core.runJob(String(m.id), m.cmd, (r) => ctx.deliver(r)); break;
     case 'settings': ctx.applySettings(m.power); break;
     // --- sessions: everything this phone has running on the computer ---

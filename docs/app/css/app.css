@@ -553,6 +553,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .seg.wide button { flex: 1; padding: 7px 4px; white-space: nowrap; }
 
 /* ---------- review: notes on lines of the changes ---------- */
+/* the chat of Claude Code running outside Pocket Terminal (read-only) */
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.chat .cm { padding: 9px 12px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.45 var(--sans); max-width: 92%; }
+.chat .cm-you { align-self: flex-end; background: var(--lamp); color: var(--lamp-ink); border-bottom-right-radius: 4px; }
+.chat .cm-claude { align-self: flex-start; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); border-bottom-left-radius: 4px; }
+.chat .cm-tool { align-self: flex-start; padding: 2px 4px; color: var(--muted); font: 12px/1.4 var(--mono); }
+.chat .cm-tool::before { content: '⚙ '; }
 pre.diff .l { display: inline-block; min-width: 100%; border-radius: 3px; cursor: pointer; }
 pre.diff .l.sel { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
 pre.diff .l.noted { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
