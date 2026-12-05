@@ -31,13 +31,8 @@ function onMessage(ctx, L, raw) {
       if (c) L.phoneSize = { cols: c | 0, rows: r | 0 };
       bind(m.sid, { fresh: m.fresh !== false, sz: L.phoneSize }); break;
     }
-    case 'i': if (typeof m.d === 'string') {
-      const io = bind(null), sz = io.size();
-      // a session shared with the computer's own window: whoever types sets the size (and gets a clean screen)
-      if (L.phoneSize && sz && (sz.cols !== L.phoneSize.cols || sz.rows !== L.phoneSize.rows)) show(io, L.phoneSize);
-      io.input(m.d); L.typed += m.d.length;
-    } break;
-    case 'r': L.phoneSize = { cols: m.cols | 0, rows: m.rows | 0 }; if (sess) sess.resize(m.cols | 0, m.rows | 0); else L.size = { cols: m.cols, rows: m.rows }; break; // size before attach: keep it
+    case 'i': if (typeof m.d === 'string') { bind(null).input(m.d, L.client); L.typed += m.d.length; } break;
+    case 'r': L.phoneSize = { cols: m.cols | 0, rows: m.rows | 0 }; if (sess) sess.resize(m.cols | 0, m.rows | 0, L.client); else L.size = { cols: m.cols, rows: m.rows }; break; // size before attach: keep it
     case 'cmd': act({ ev: 'command' }); core.runJob(String(m.id), m.cmd, (r) => ctx.deliver(r)); break;
     case 'settings': ctx.applySettings(m.power); break;
     // --- sessions: everything this phone has running on the computer ---

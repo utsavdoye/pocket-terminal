@@ -126,7 +126,7 @@ function startChannel(ctx) {
     // Show a session on this phone, at this phone's size (sz). While a session shared with the
     // computer's window redraws for the phone, its output waits, then comes as one clean screen.
     const show = (s, sz) => {
-      if (sess) sess.clients.delete(client);
+      if (sess) sess.leave(client);
       pend = ''; clearTimeout(flushT); flushT = null;
       sess = s; info.key = s.key;
       const go = (screen) => {
@@ -135,7 +135,7 @@ function startChannel(ctx) {
         send({ t: 'reset', d: screen });
         const z = sess.size(); if (z) send({ t: 'size', ...z });
       };
-      if (sz && sz.cols) s.fit(sz.cols | 0, sz.rows | 0, go); else go(s.screen());
+      if (sz && sz.cols) s.fit(sz.cols | 0, sz.rows | 0, go, client); else go(s.screen());
     };
     const bind = (sid, { fresh = true, sz = null } = {}) => {
       if (sess) return sess;
@@ -158,18 +158,18 @@ function startChannel(ctx) {
       log(`${viewer ? 'viewer' : 'phone'} connected ${how} (${peers.size} open)`);
       act({ ev: 'connected' });
       if (ctx.since && ctx.since()) log('phone connected' + ctx.since());
-      attachTimer = setTimeout(() => { bind(null); if (L.size.cols && !viewer) sess.resize(L.size.cols | 0, L.size.rows | 0); }, 1500);
+      attachTimer = setTimeout(() => { bind(null); if (L.size.cols && !viewer) sess.resize(L.size.cols | 0, L.size.rows | 0, client); }, 1500);
     };
     if (dc.isOpen()) onOpen(); else dc.onOpen(onOpen);
 
     const fail = (t, id, e) => send({ t, id, error: String((e && e.message) || e).replace(/^E[A-Z]+: /, '').slice(0, 200) });
-    Object.assign(L, { send, drain, info, fail, show, bind, keyFor, sidOf, listAll, sess: () => sess });
+    Object.assign(L, { send, drain, info, fail, show, bind, keyFor, sidOf, listAll, client, sess: () => sess });
     dc.onMessage((raw) => onMessage(ctx, L, raw));
     dc.onClosed(() => {
       clearTimeout(attachTimer);
       for (const st of L.gets.values()) st.cancelled = true;
       for (const r of L.puts.values()) r.abort();
-      peers.delete(send); sess && sess.clients.delete(client); clearTimeout(flushT);
+      peers.delete(send); sess && sess.leave(client); clearTimeout(flushT);
       if (!viewer) power && power.setPhoneWanting(peers.size > 0);
       log(`${viewer ? 'viewer' : 'phone'} disconnected (${peers.size} open)`);
       if (!viewer && ctx.postSummary) ctx.postSummary(); // where things stand, for the phone's other-computers list

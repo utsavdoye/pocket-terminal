@@ -40,7 +40,7 @@ npx pocket-terminal
 ## Features
 
 **For AI agents**
-- **Start on the computer, carry on from the phone:** `npx pocket-terminal run claude` (or `codex`, `gemini`, any command) runs in your window as usual and live on your phone. Walk away and keep going there. The other way round: `npx pocket-terminal open` shows a terminal you started on the phone (Claude Code too) in your laptop window, live in both places.
+- **Start on the computer, carry on from the phone:** `npx pocket-terminal run claude` (or `codex`, `gemini`, any command) runs in your window as usual and live on your phone. Walk away and keep going there. The other way round: `npx pocket-terminal open` shows a terminal you started on the phone (Claude Code too) in your laptop window, live in both places. The screen you type on gets its full size (like tmux); the other one shows the same screen, zoomed out to fit on the phone.
 - **Claude Code anywhere, even in VS Code:** `npx pocket-terminal claude on` connects its official hooks. When you're away, its permission questions come to your phone with Allow / Deny; at the computer they stay on screen. It keeps the computer awake while Claude works and tells you when it's done. If Claude Code ever shows "hook failed", `npx pocket-terminal doctor` says why and how to fix it.
 - **Agents dashboard:** every agent and terminal on one screen, on **every computer you paired**: blocked (with the question), working, idle, with its folder and git branch. Answer a waiting one right there, even on another computer.
 - **Race your agents:** one task to 2–4 agents at once (Claude Code, Codex, Gemini CLI, OpenCode, Aider…), each in its own git worktree. Compare files changed, tests and time, then keep the winner: it's merged, the rest is thrown away.

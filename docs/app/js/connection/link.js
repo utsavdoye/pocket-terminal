@@ -10,6 +10,7 @@ import { nextWake } from '../core/schedule.js';
 import { post } from './notes.js';
 import { PipeChannel, pipeUrl } from './pipe.js';
 import { handleMsg } from './messages.js';
+import { mySize } from '../terminal/term.js';
 import { paint, paintPing } from '../ui/status.js';
 import { openSheet } from '../ui/sheet.js';
 import { flushPending } from '../terminal/input.js';
@@ -192,9 +193,9 @@ function wire(ch) {
     state.dc = ch; state.linkState = 'direct'; state.route = null; state.knockAt = null; clearTimeout(state.answerTimer); clearTimeout(state.openTimer); clearTimeout(state.retryTimer); state.retryN = 0;
     mac.state = 'online'; mac.ts = Date.now(); state.lastPong = Date.now(); if (state.S && !state.S.viewer) noteSeen(state.S.topic, mac.ts);
     lastRx = Date.now();
-    sendTerm({ t: 'attach', sid: state.SID, fresh: state.attachFresh, cols: state.term.cols, rows: state.term.rows, z: CAN_INFLATE && !ch.pipe ? 1 : 0 }); // first, before any resize (a pipe seals and packs every message itself)
+    sendTerm({ t: 'attach', sid: state.SID, fresh: state.attachFresh, ...mySize(), z: CAN_INFLATE && !ch.pipe ? 1 : 0 }); // first, before any resize (a pipe seals and packs every message itself)
     state.attachFresh = true;
-    state.fit.fit(); sendTerm({ t: 'r', cols: state.term.cols, rows: state.term.rows });
+    state.fit.fit(); sendTerm({ t: 'r', ...mySize() });
     flushPending();
     if (state.openAgentsSoon) { state.openAgentsSoon = false; openSheet('sessions'); }
     paint();

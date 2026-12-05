@@ -67,7 +67,7 @@ function startLocal({ core, log, dir }) {
       if (m.t === 'run') {
         const sid = 'L-' + crypto.randomBytes(5).toString('hex');
         io = core.runIn('local:' + sid, { cmd: String(m.cmd || '').slice(0, 4000), cwd: m.cwd, env: m.env }, size.cols, size.rows);
-        io.clients.add(client);
+        io.clients.add(client); io.resize(size.cols, size.rows, client);
         log('a command started from this computer (also on your phone)');
         send({ t: 'started', sid });
       } else if (m.t === 'open') {
@@ -75,16 +75,13 @@ function startLocal({ core, log, dir }) {
         if (!all().some((s) => s.key === key && !s.ask && !s.ext && s.running)) { send({ t: 'error', error: 'No terminal with that number any more.' }); c.end(); return null; }
         io = core.session(key);
         // the screen as it is now, drawn for this window's size; then everything new
-        io.fit(size.cols, size.rows, (d) => { if (c.destroyed) return; send({ t: 'o', d }); io.clients.add(client); });
+        io.fit(size.cols, size.rows, (d) => { if (c.destroyed) return; send({ t: 'o', d }); io.clients.add(client); }, client);
         log('a terminal was opened on this computer too');
       } else { c.destroy(); return null; }
-      cleanup.push(() => io.clients.delete(client)); // closing this window leaves it running for the phone
+      cleanup.push(() => io.leave(client)); // closing this window leaves it running for the phone (at the phone's size again)
       return (x) => {
-        if (x.t === 'i' && typeof x.d === 'string') {
-          // whoever types sets the size: back at the computer, the screen fits this window again
-          const sz = io.size(); if (sz && size.cols && (sz.cols !== size.cols || sz.rows !== size.rows)) io.resize(size.cols, size.rows);
-          io.input(x.d);
-        } else if (x.t === 'r' && x.cols > 0 && x.rows > 0) { size = { cols: x.cols | 0, rows: x.rows | 0 }; io.resize(size.cols, size.rows); }
+        if (x.t === 'i' && typeof x.d === 'string') io.input(x.d, client);
+        else if (x.t === 'r' && x.cols > 0 && x.rows > 0) { size = { cols: x.cols | 0, rows: x.rows | 0 }; io.resize(size.cols, size.rows, client); }
       };
     }
 

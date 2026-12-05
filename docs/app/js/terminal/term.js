@@ -65,14 +65,29 @@ export function setupTerminal() {
     if (performance.now() - lastBs < 80) return;
     input(t === 'deleteContentBackward' ? '\x7f' : t === 'deleteWordBackward' ? '\x17' : '\x15'); // ^W word, ^U line
   }, true);
-  term.onResize(() => sendTerm({ t: 'r', cols: term.cols, rows: term.rows }));
+  term.onResize(() => { if (!state.follow) sendTerm({ t: 'r', cols: term.cols, rows: term.rows }); });
   const setFont = (n) => { size = Math.max(9, Math.min(24, n)); term.options.fontSize = size; store.set('font', size); state.fit.fit(); };
   // Wide lines (the ↔ button): the terminal is made wider than the phone, so long commands and
   // output stay on one line; the slider under it (or dragging sideways) moves along the line.
   if (!state.S.viewer) {
     const fitScreen = state.fit.fit.bind(state.fit);
     state.wide = store.get('wide', false) === true;
+    // Your laptop is using this terminal at its size: show that screen zoomed out to fit, until
+    // you type here (then it comes back at this phone's size). state.mySize: the phone's own size.
+    const zoom = () => {
+      const { cols: c, rows: r } = state.follow, box = $('term');
+      term.options.fontSize = Math.max(5, Math.floor(Math.min(size, (box.clientWidth - 18) / c / 0.602, (box.clientHeight - 8) / r / 1.2) * 10) / 10);
+      if (term.cols !== c || term.rows !== r) term.resize(c, r);
+      pan(0);
+    };
+    follow = (c, r) => {
+      const own = state.follow ? state.mySize : { cols: term.cols, rows: term.rows };
+      if (c === own.cols && r === own.rows) { if (state.follow) { state.follow = null; term.options.fontSize = size; state.fit.fit(); } return; }
+      if (!state.follow) state.mySize = own;
+      state.follow = { cols: c, rows: r }; zoom();
+    };
     state.fit.fit = () => {
+      if (state.follow) return zoom();
       fitScreen();
       const want = Math.max(term.cols, Number(store.get('wideCols', 160)) || 160);
       if (state.wide && term.cols < want) term.resize(want, term.rows);
@@ -104,6 +119,12 @@ export function setupTerminal() {
   // Phones scroll the page to show a focused input; put it back when the keyboard closes.
   document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) { window.scrollTo(0, 0); layout(); } }, 50));
 }
+
+// The terminal's size changed on the computer (another screen is in use, or this one again).
+let follow = () => {};
+export const otherSize = (c, r) => follow(c, r);
+// This phone's own size (not the zoomed-out one it shows while your laptop is in use).
+export const mySize = () => (state.follow ? state.mySize : { cols: state.term.cols, rows: state.term.rows });
 
 // Wide lines: move the terminal sideways by x pixels (kept within its width). The slider follows.
 export function pan(x) {

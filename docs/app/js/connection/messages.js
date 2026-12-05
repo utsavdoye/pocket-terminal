@@ -4,6 +4,7 @@
 import { state } from '../core/state.js';
 import { paint, paintPing } from '../ui/status.js';
 import { viewerSize } from '../features/viewer.js';
+import { otherSize } from '../terminal/term.js';
 import { setOs } from '../features/ai.js';
 import { revoked } from '../features/unpaired.js';
 import { gotResult } from '../features/commands.js';
@@ -24,7 +25,7 @@ export function handleMsg(m) {
     }
     if (m.id && listeners.has(m.id)) { listeners.get(m.id)(m); return; }
     if (m.t === 'o') { if (Date.now() < (state.replayUntil || 0)) { state.replayUntil = Date.now() + 1500; state.term.write(m.d, () => { state.replayUntil = Date.now() + 300; }); } else state.term.write(m.d); }
-    else if (m.t === 'size') { if (state.S.viewer) viewerSize(m.cols, m.rows); }
+    else if (m.t === 'size') { if (state.S.viewer) viewerSize(m.cols, m.rows); else otherSize(m.cols, m.rows); }
     else if (m.t === 'share-ended') { state.term.write('\r\n\x1b[33m[The live view ended. Ask for a new link to keep watching.]\x1b[0m\r\n'); state.ended = true; try { state.dc && state.dc.close(); state.pc && state.pc.close(); } catch {} state.board.stop(); state.linkState = 'ended'; paint(); }
     // A replay of the screen holds the questions programs asked the terminal back then (its colours,
     // where the cursor is). The terminal would answer them again now, and the answers would land

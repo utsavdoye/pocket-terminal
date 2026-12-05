@@ -57,7 +57,7 @@ function createCore({ log, power, dir, host = null }) {
       s = { key, term: null, buffer: '', tail: '', clients: new Set(), last: Date.now(), created: Date.now(),
         lastOut: 0, program: null, progSince: 0, asked: false, quietT: null, burst: 0,
         askText: '', askMenu: false, askedAt: 0, done: null, cwd: null, cwdAt: 0, outN: 0, mark: 0,
-        watches: [], line: '', hear: new Set(), state: 'idle', stateAt: Date.now(), git: null, gitAt: 0, task: null };
+        watches: [], line: '', hear: new Set(), wants: new Map(), active: null, state: 'idle', stateAt: Date.now(), git: null, gitAt: 0, task: null };
       sessions.set(key, s); trim();
     }
     s.last = Date.now();
@@ -210,6 +210,22 @@ function createCore({ log, power, dir, host = null }) {
     setTimeout(check, 150);
   }
 
+  // One terminal can be on several screens at once (your phone and this computer's window), but
+  // a program draws for one size. The screen you use gets its own size (like tmux): the one that
+  // opened it last or typed last. The others get the same picture (the phone zooms it to fit).
+  const sizeOf = (s) => s.wants.get(s.active) || [...s.wants.values()].pop() || null;
+  const want = (s, who, cols, rows) => { if (!who) return { cols, rows }; s.wants.set(who, { cols, rows }); if (!s.active) s.active = who; return sizeOf(s); };
+  // A terminal's own automatic answers (where the cursor is, focus in/out…) are not you typing.
+  const REPLY = /^(?:\x1b\[\??[\d;]*[Rcn]|\x1b\[[IO]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\|\x1b\[\??[\d;]*\$y)+$/;
+  // Resize, and tell everyone watching. A program that redraws itself (Claude Code, vim) gets a
+  // clean screen first, or its new drawing lands on top of the old one.
+  function setSize(s, cols, rows) {
+    s.term.resize(cols, rows);
+    checkPrograms();
+    const clean = s.program || s.alt;
+    for (const c of s.clients) { try { c({ t: 'size', cols, rows }); if (clean) c({ t: 'o', d: '\x1b[H\x1b[2J' }); } catch {} }
+  }
+
   function wire(s, t, run) {
     s.term = t;
     const send = (msg) => { for (const c of s.clients) { try { c(msg); } catch {} } };
@@ -237,16 +253,29 @@ function createCore({ log, power, dir, host = null }) {
     const s = getSession(key);
     return {
       key, clients: s.clients,
-      input: (d) => {
+      input: (d, who) => {
+        if (who && who !== s.active && s.wants.has(who) && !REPLY.test(d)) { // you moved to this screen: it gets its size
+          s.active = who; const z = sizeOf(s);
+          if (s.term && (s.term.cols !== z.cols || s.term.rows !== z.rows)) setSize(s, z.cols, z.rows);
+        }
         power && power.activity(); s.last = Date.now(); s.mark = s.outN;
         if (s.asked) { s.asked = false; busyChanged(); }
         if (WIN) s.burst = 0;
         if (!s.term) startShell(s); else s.term.write(d);
       },
-      resize: (cols, rows) => {
+      // who: the screen asking (its size counts until it leaves). Without it: exactly this size.
+      resize: (cols, rows, who) => {
         if (!(cols > 0 && rows > 0 && cols < 1000 && rows < 1000)) return;
-        if (!s.term) startShell(s, cols, rows); else s.term.resize(cols, rows);
-        for (const c of s.clients) { try { c({ t: 'size', cols, rows }); } catch {} } // people watching follow the new size
+        ({ cols, rows } = want(s, who, cols, rows));
+        if (!s.term) startShell(s, cols, rows); else if (s.term.cols !== cols || s.term.rows !== rows) setSize(s, cols, rows);
+      },
+      // A screen stops showing this terminal. If it was the one in use, another one gets its size.
+      leave: (who) => {
+        s.clients.delete(who);
+        if (!s.wants.delete(who)) return;
+        if (s.active === who) s.active = [...s.wants.keys()].pop() || null;
+        const z = sizeOf(s);
+        if (z && s.term && (s.term.cols !== z.cols || s.term.rows !== z.rows)) setSize(s, z.cols, z.rows);
       },
       size: () => (s.term ? { cols: s.term.cols, rows: s.term.rows } : null),
       screen: () => s.buffer,
@@ -255,15 +284,15 @@ function createCore({ log, power, dir, host = null }) {
       // session shared with the computer's own window): resize, let the program redraw itself for
       // the new size, and give just that redraw on a clean screen. Replaying output drawn for
       // another width is what makes full-screen apps (Claude Code, vim…) look broken.
-      fit: (cols, rows, cb) => {
+      fit: (cols, rows, cb, who) => {
         const ok = cols > 0 && rows > 0 && cols < 1000 && rows < 1000;
+        if (ok && who) s.active = who; // the screen that opens it is the one you're using
+        if (ok) ({ cols, rows } = want(s, who, cols, rows));
         if (!s.term) { if (ok) startShell(s, cols, rows); return cb(s.buffer); } // a new terminal starts at this size
         if (!ok) return cb(s.buffer);
         if (s.term.cols === cols && s.term.rows === rows) return redraw(s, cb); // same size: a full-screen program redraws, a shell keeps its history
         const mark = s.total || 0, t0 = Date.now();
-        s.term.resize(cols, rows);
-        for (const c of s.clients) { try { c({ t: 'size', cols, rows }); } catch {} }
-        checkPrograms();
+        setSize(s, cols, rows);
         if (!s.program) return cb(s.buffer); // just a shell: keep its history (it only redraws its prompt)
         const check = () => {
           const fresh = (s.total || 0) - mark, quiet = Date.now() - s.lastOut;

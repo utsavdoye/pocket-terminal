@@ -10,6 +10,7 @@ import { state, setSid } from '../core/state.js';
 import { sendTerm, drain } from '../connection/link.js';
 import { on, listen, unlisten, getPushKey } from '../connection/messages.js';
 import { input, onInput } from '../terminal/input.js';
+import { mySize } from '../terminal/term.js';
 import { setupKeyRow } from '../terminal/keyrow.js';
 import { openSheet, closeSheet, pageOpen, onPage, setupSheet } from './sheet.js';
 import { setupAsk, doAsk } from '../features/ask.js';
@@ -44,7 +45,7 @@ export function setupUi() {
     $, esc, ago, toast, store, isIOS, standalone,
     live: () => !!(state.dc && state.dc.readyState === 'open'), send: sendTerm, on,
     listen, unlisten, newId: randomId,
-    sid: () => state.SID, setSid, size: () => ({ cols: state.term.cols, rows: state.term.rows }),
+    sid: () => state.SID, setSid, size: mySize,
     input, paste: (t) => state.term.paste(t), focus: () => state.term.focus(), relayout: () => requestAnimationFrame(() => state.fit.fit()),
     openSheet, closeSheet, pageOpen,
     onPage, onInput,

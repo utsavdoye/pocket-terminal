@@ -3,7 +3,7 @@
 #   - Claude Code's hook: a permission question reaches the phone (app + notification) when you're away,
 #     Allow / Deny goes back to it; when you're at the computer it stays on screen; working / finished.
 #   Run: python3 test/e2e_hooks.py
-import subprocess, time, os, json, sys, threading
+import re, subprocess, time, os, json, sys, threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pairing_helper as ph
 from playwright.sync_api import sync_playwright
 S=__import__('tempfile').mkdtemp(); os.makedirs(S+'/home'); os.makedirs(S+'/u/proj'); R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,11 +56,24 @@ try:
     # 1b. A full-screen app started in a wide computer window: the phone gets a clean redraw at
     #     its own width, not the wide screen squeezed in (that looked broken).
     wide=subprocess.Popen(['node','run.js','node',R+'/test/resize-app.js'],cwd=R+'/agent',env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    wout=[]; threading.Thread(target=lambda: [wout.append(c) for c in iter(lambda: wide.stdout.read(1), '')],daemon=True).start()
     time.sleep(2); pg.goto(APP); wait(lambda: awake(pg), 40); ph.nav(pg,'sessions')
     wait(lambda: pg.is_visible('#sessList .agent:has-text("Node") [data-sw]') or len(pg.query_selector_all('#sessList [data-sw]'))>1, 10)
     pg.locator('#sessList [data-sw]').filter(has_not_text='on screen').first.click(); time.sleep(2)  # found at click time: the list redraws itself every few seconds
     rows=pg.evaluate(ROWS)
     check('6b', 'a wide full-screen app opens clean on the phone (redrawn at its width)', 'REDRAWN-' in rows and 'START-' not in rows)
+    # Both screens on it: the one you use gets its own size (like tmux). The other gets the same
+    # picture: the computer a clean redraw, the phone zoomed out to fit (never squeezed: that broke Claude Code).
+    pc=(re.findall(r'REDRAWN-(\d+)', rows) or ['80'])[-1]
+    full=lambda: any(l.startswith('REDRAWN-80 ' + '='*68) for l in pg.evaluate(ROWS).splitlines())
+    n=len(wout); wide.stdin.write('x'); wide.stdin.flush()
+    check('6b2', 'typed on the computer: it gets its full size, clean', pc!='80' and wait(lambda: '\x1b[H\x1b[2J' in ''.join(wout[n:]) and 'REDRAWN-80' in ''.join(wout[n:]), 8))
+    check('6b3', 'the phone shows that wide screen zoomed out, each line whole', wait(full, 8))
+    n=len(wout); pg.click('#term'); pg.keyboard.type('x')
+    check('6b4', 'typed on the phone: back at the phone\'s size, on both screens', wait(lambda: f'REDRAWN-{pc}' in pg.evaluate(ROWS) and f'REDRAWN-{pc}' in ''.join(wout[n:]), 8))
+    wide.stdin.write('x'); wide.stdin.flush(); wait(full, 8)
+    n=len(wout); ph.nav(pg,'sessions'); pg.locator('#sessList .agent:has-text("Shell") [data-sw]').first.click()
+    check('6b5', 'the phone moves to another terminal: the computer keeps its full size', wait(lambda: 'REDRAWN-' not in ''.join(wout[n:]), 3) and 'REDRAWN-80' in ''.join(wout))
     wide.kill()
 
     # 1c. "open": a terminal started on the phone opens on the computer too. Both see and type.
